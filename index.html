@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100d18">
+  <title>Let's Watch</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><span class="logo">▶</span><div><h1>let's watch</h1><p>تماشای هم‌زمان، از دو گوشی</p></div></div>
+      <span id="connection" class="status">در حال اتصال…</span>
+    </header>
+
+    <section id="setup" class="panel">
+      <h2>ورود به اتاق</h2>
+      <p class="muted">هر نفر یک نام نمایشی انتخاب کند. برای ساخت اتاق جدید، یک نفر اتاق بسازد و لینک دعوت را برای نفر دوم بفرستد.</p>
+      <label>نام نمایشی<input id="displayName" maxlength="24" placeholder="مثلاً مهدی"></label>
+      <div id="newRoomArea"><button id="createRoom" class="primary">ساخت اتاق جدید</button></div>
+      <div id="joinRoomArea" class="hidden"><button id="joinRoom" class="primary">ورود به اتاق دعوت</button></div>
+      <p id="setupError" class="error"></p>
+      <p class="tiny">برای استفاده، ابتدا باید تنظیم Firebase را طبق راهنمای داخل فایل ZIP انجام دهید.</p>
+    </section>
+
+    <section id="app" class="hidden">
+      <div class="roombar panel">
+        <div><strong>اتاق خصوصی</strong><small id="roomLabel">در حال بارگذاری…</small></div>
+        <button id="copyInvite" class="secondary">کپی لینک دعوت</button>
+      </div>
+
+      <section class="panel video-panel">
+        <div class="video-wrap">
+          <video id="video" controls playsinline></video>
+          <div id="videoEmpty" class="video-empty"><span>▶</span><b>هنوز ویدیویی انتخاب نشده</b><small>فایل ویدیو فقط روی همین گوشی باز می‌شود.</small></div>
+        </div>
+        <div class="file-row">
+          <label class="file-button">انتخاب ویدیو از گوشی<input id="fileInput" type="file" accept="video/*"></label>
+          <span id="fileName" class="muted">فایلی انتخاب نشده</span>
+        </div>
+        <div class="ready-row">
+          <div><b>آمادگی برای شروع</b><small id="readyStatus">هر دو نفر باید ویدیوی یکسان را انتخاب و تأیید کنند.</small></div>
+          <button id="readyButton" class="primary" disabled>من آماده‌ام</button>
+        </div>
+        <p id="durationWarning" class="warning"></p>
+      </section>
+
+      <nav class="tabs panel">
+        <button class="tab active" data-tab="chat">چت</button>
+        <button class="tab" data-tab="people">وضعیت دو نفر</button>
+      </nav>
+      <section id="chatTab" class="panel tab-content">
+        <div id="messages" class="messages"></div>
+        <form id="chatForm" class="composer">
+          <input id="chatInput" maxlength="1000" autocomplete="off" placeholder="پیامت را بنویس…">
+          <button class="primary" type="submit">ارسال</button>
+        </form>
+        <div class="emoji-row"><button type="button" data-emoji="❤️">❤️</button><button type="button" data-emoji="😂">😂</button><button type="button" data-emoji="🥹">🥹</button><button type="button" data-emoji="👏">👏</button><button type="button" data-emoji="🍿">🍿</button></div>
+      </section>
+      <section id="peopleTab" class="panel tab-content hidden">
+        <div id="peopleList" class="people-list"></div>
+        <p class="muted">چت برای همه ویدیوها مشترک است و پیام‌ها در اتاق باقی می‌مانند.</p>
+      </section>
+    </section>
+    <footer>ویدیوها آپلود نمی‌شوند؛ فقط پیام‌ها و فرمان‌های پخش همگام می‌شوند.</footer>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
