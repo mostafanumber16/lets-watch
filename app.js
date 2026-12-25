@@ -67,6 +67,8 @@
   let restoreApplied = false; // آیا پس از refresh به موقعیت برگشتیم؟
   let roomBound = false;
   let netOnline = false;
+  let authReady = false;
+  let enteringRoom = false;
   let heartTimer = null;
   let driftTimer = null;
   let pendingScroll = false;
@@ -110,9 +112,12 @@
       firebase.auth().onAuthStateChanged(user => {
         if (user) {
           uid = user.uid;
-          setConn(true);
-          $("connText").textContent = "اتصال امن برقرار است";
+          authReady = true;
+          updateConnectionUI();
           maybeAutoEnter();
+        } else {
+          authReady = false;
+          updateConnectionUI();
         }
       });
       firebase.auth().signInAnonymously().catch(e => {
@@ -138,7 +143,23 @@
     $("connDot").className = "dot " + c;
     $("connDot2").className = "dot " + c;
   }
-  function setConn(ok) { netOnline = ok; connDotClass(ok ? "dot-ok" : "dot-bad"); }
+  function updateConnectionUI() {
+    const ready = authReady && netOnline;
+    connDotClass(ready ? "dot-ok" : "dot-wait");
+    if (ready) $("connText").textContent = "اتصال واقعی به Firebase برقرار است";
+    else if (authReady) $("connText").textContent = "ورود امن انجام شد؛ در انتظار اتصال دیتابیس…";
+    else $("connText").textContent = "در حال احراز هویت با Firebase…";
+  }
+
+  function withTimeout(promise, ms = 12000) {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("درخواست از Firebase بیش از حد طول کشید. اتصال دیتابیس یا قوانین دسترسی را بررسی کنید.")), ms);
+      })
+    ]).finally(() => clearTimeout(timer));
+  }
 
   /* ════════════════════════════════════════════
      ورود به اتاق / ساخت اتاق
@@ -163,8 +184,8 @@
     if (demoMode || !uid || roomBound) return;
     const t = inviteRoom || saved.room;
     if (!t) return; // هرگز بدون هدف، اتاق جدید نساز
-    if (!saved.name) {
-      $("displayName").value = "";
+    if (!saved.name || !netOnline) {
+      if (!saved.name) $("displayName").value = "";
       return;
     }
     $("displayName").value = saved.name;
@@ -183,10 +204,11 @@
   }
 
   async function enterRoom(create, forcedRoom) {
-    if (demoMode) return;
+    if (demoMode || enteringRoom) return;
     userName = ($("displayName").value || "").trim().slice(0, 24);
     if (!userName) { $("entryError").textContent = "اول یک نام نمایشی بنویس."; return; }
-    if (!uid) { $("entryError").textContent = "اتصال امن هنوز آماده نشده؛ چند ثانیه صبر کن و دوباره بزن."; return; }
+    if (!uid || !authReady) { $("entryError").textContent = "احراز هویت Firebase هنوز کامل نشده؛ چند ثانیه صبر کن."; return; }
+    if (!netOnline) { $("entryError").textContent = "اتصال واقعی به دیتابیس برقرار نیست؛ وضعیت اتصال را بررسی کن و دوباره بزن."; updateConnectionUI(); return; }
 
     const r = forcedRoom || targetRoom(create);
     if (!r || !/^[a-f0-9]{48}$/.test(r)) {
@@ -194,16 +216,21 @@
       return;
     }
     roomId = r;
-    $("entryError").textContent = "";
+    $("entryError").textContent = "در حال بررسی اتاق در Firebase…";
+    enteringRoom = true;
+    const joinButton = create ? $("createRoom") : $("joinRoom");
+    const oldLabel = joinButton.textContent;
+    joinButton.disabled = true;
+    joinButton.textContent = "در حال اتصال…";
 
     try {
-      const snap = await roomRef("participants").once("value");
+      const snap = await withTimeout(roomRef("participants").once("value"));
       participants = snap.val() || {};
 
       if (participants[uid]) {
         // ورود مجدد (refresh) — همان عضو قبلی، بدون ساخت عضو تکراری
-        await roomRef(`participants/${uid}`).update({ name: userName, online: true, lastSeen: SV(), fileSelected: false });
-        await roomRef(`ready/${uid}`).remove().catch(() => {});
+        await withTimeout(roomRef(`participants/${uid}`).update({ name: userName, online: true, lastSeen: SV(), fileSelected: false }));
+        await withTimeout(roomRef(`ready/${uid}`).remove()).catch(() => {});
       } else {
         const others = activeIds(true);
         if (others.length >= 2) {
@@ -212,7 +239,7 @@
           return;
         }
         const entry = { name: userName, joinedAt: Date.now(), online: true, lastSeen: Date.now(), fileSelected: false };
-        await roomRef(`participants/${uid}`).set(entry);
+        await withTimeout(roomRef(`participants/${uid}`).set(entry));
       }
 
       saved.set(userName, roomId);
@@ -220,8 +247,13 @@
       showApp();
       bindRoom();
     } catch (e) {
-      $("entryError").textContent = "ورود به اتاق ناموفق بود: " + faError(e);
+      const detail = (e && e.message && e.message.includes("بیش از حد طول کشید")) ? e.message : faError(e);
+      $("entryError").textContent = "ورود به اتاق ناموفق بود: " + detail;
       roomId = null;
+    } finally {
+      enteringRoom = false;
+      joinButton.disabled = false;
+      joinButton.textContent = oldLabel;
     }
   }
 
@@ -281,9 +313,11 @@
 
   function setNet(ok) {
     netOnline = ok;
-    connDotClass(ok ? "dot-ok" : "dot-bad");
+    updateConnectionUI();
+    if (ok && authReady) maybeAutoEnter();
     if (!roomBound) return;
     if (ok) {
+      $("sessionState").textContent = "متصل به دیتابیس Firebase";
       registerDisconnects();
       // اتصال مجدد: نوشتن حضور + هم‌گام‌سازی مجدد
       roomRef(`participants/${uid}`).update({ online: true, lastSeen: SV() }).catch(() => {});
@@ -293,7 +327,7 @@
       }).catch(() => {});
       if (performance.now() > 8000) toast("اتصال برقرار شد ✓", "ok", 1600);
     } else {
-      $("sessionState").textContent = "اتصال قطع شد — در حال تلاش مجدد…";
+      $("sessionState").textContent = "اتصال دیتابیس قطع است — تلاش مجدد…";
     }
   }
 
@@ -703,11 +737,32 @@
   $("menuClose").addEventListener("click", closeMenu);
   $("menuBackdrop").addEventListener("click", closeMenu);
 
+  // شناسهٔ اتاق را از وضعیت فعلی یا ذخیرهٔ محلی پیدا می‌کنیم؛ هرگز null را وارد لینک نمی‌کنیم.
+  async function getShareableRoomId() {
+    if (demoMode || !db || !uid) return null;
+    const valid = value => typeof value === "string" && /^[a-f0-9]{48}$/.test(value);
+    const candidates = [...new Set([roomId, saved.room, inviteRoom].filter(valid))];
+    for (const id of candidates) {
+      try {
+        const snap = await withTimeout(db.ref(`rooms/${id}/participants/${uid}`).once("value"));
+        if (snap.exists()) return id; // فقط اتاقی که این کاربر واقعاً عضو آن است
+      } catch (e) {
+        console.warn("Could not verify invite room", e);
+        return null;
+      }
+    }
+    return null;
+  }
+
   $("menuCopyId").addEventListener("click", async () => {
-    (await copyText(roomId)) ? toast("شناسهٔ اتاق کپی شد", "ok", 1500) : toast("کپی ناموفق بود", "err");
+    const id = await getShareableRoomId();
+    if (!id) { toast("شناسهٔ اتاق پیدا نشد؛ یک‌بار از صفحهٔ ورود دوباره وارد روم شو.", "err", 3200); return; }
+    (await copyText(id)) ? toast("شناسهٔ اتاق کپی شد", "ok", 1500) : prompt("شناسهٔ اتاق را کپی کن:", id);
   });
   $("menuCopyInvite").addEventListener("click", async () => {
-    const link = `${location.origin}${location.pathname}?room=${roomId}`;
+    const id = await getShareableRoomId();
+    if (!id) { toast("روم فعلی تأیید نشد؛ لینک دعوت ساخته نشد. از صفحهٔ ورود دوباره وارد همان روم شو.", "err", 3800); return; }
+    const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(id)}`;
     (await copyText(link)) ? toast("لینک دعوت کپی شد ✓ برای دوستت بفرست", "ok") : prompt("این لینک دعوت را کپی کن:", link);
   });
 
