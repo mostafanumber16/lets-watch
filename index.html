@@ -2,74 +2,181 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#100d18">
-  <title>Let's Watch</title>
-  <link rel="stylesheet" href="./style.css">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Let's Watch — تماشای هم‌زمان</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237746d9'/%3E%3Cpath d='M24 18l22 14-22 14z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css?v=2">
 </head>
-<body>
-  <main class="shell">
-    <header class="top">
-      <div class="brand"><span class="logo">▶</span><div><h1>let's watch</h1><p>تماشای هم‌زمان، از دو گوشی</p></div></div>
-      <span id="connection" class="status">در حال اتصال…</span>
-    </header>
+<body class="entry-mode">
 
-    <section id="setup" class="panel">
-      <h2>ورود به اتاق</h2>
-      <p class="muted">هر نفر یک نام نمایشی انتخاب کند. برای ساخت اتاق جدید، یک نفر اتاق بسازد و لینک دعوت را برای نفر دوم بفرستد.</p>
-      <label>نام نمایشی<input id="displayName" maxlength="24" placeholder="مثلاً مهدی"></label>
-      <div id="newRoomArea"><button id="createRoom" class="primary">ساخت اتاق جدید</button></div>
-      <div id="joinRoomArea" class="hidden"><button id="joinRoom" class="primary">ورود به اتاق دعوت</button></div>
-      <p id="setupError" class="error"></p>
-      <p class="tiny">برای استفاده، ابتدا باید تنظیم Firebase را طبق راهنمای داخل فایل ZIP انجام دهید.</p>
-    </section>
-
-    <section id="app" class="hidden">
-      <div class="roombar panel">
-        <div><strong>اتاق خصوصی</strong><small id="roomLabel">در حال بارگذاری…</small></div>
-        <button id="copyInvite" class="secondary">کپی لینک دعوت</button>
+  <!-- ═══════════ صفحه ورود ═══════════ -->
+  <main id="entry" class="entry">
+    <div class="entry-card panel">
+      <div class="brand">
+        <span class="logo">▶</span>
+        <div>
+          <h1>let's watch</h1>
+          <p>تماشای هم‌زمان، از دو گوشی</p>
+        </div>
       </div>
 
-      <section class="panel video-panel">
-        <div class="video-wrap">
-          <video id="video" controls playsinline></video>
-          <div id="videoEmpty" class="video-empty"><span>▶</span><b>هنوز ویدیویی انتخاب نشده</b><small>فایل ویدیو فقط روی همین گوشی باز می‌شود.</small></div>
+      <div id="entryAuth" class="auth-line">
+        <span id="connDot" class="dot dot-wait"></span>
+        <span id="connText">در حال اتصال به سرویس…</span>
+      </div>
+
+      <div id="joinBanner" class="join-banner hidden">
+        <b>دعوت به اتاق</b>
+        <small>یک نفر تو را به اتاق خصوصی دعوت کرده است. نام نمایشی‌ات را بنویس و وارد شو.</small>
+      </div>
+
+      <label class="field">نام نمایشی (مثلاً آیدی تلگرام)
+        <input id="displayName" maxlength="24" placeholder="مثلاً مهدی" autocomplete="off" enterkeyhint="go">
+      </label>
+
+      <button id="createRoom" class="btn primary wide">ساخت اتاق جدید</button>
+      <button id="joinRoom" class="btn primary wide hidden">ورود به اتاق دعوت‌شده</button>
+
+      <p id="entryError" class="error"></p>
+
+      <div class="entry-foot">
+        <p class="tiny">ویدیو آپلود نمی‌شود؛ فقط پیام‌ها و فرمان‌های پخش بین دو نفر همگام می‌شوند.</p>
+        <button id="demoBtn" class="btn ghost small">حالت نمایشی (بدون اتصال واقعی)</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ═══════════ صفحه اتاق ═══════════ -->
+  <main id="app" class="app hidden">
+    <input id="fileInput" type="file" accept="video/*" class="hidden">
+
+
+    <header class="topbar">
+      <div class="topbar-brand"><span class="logo logo-s">▶</span><b>let's watch</b></div>
+      <div class="topbar-status">
+        <span id="connDot2" class="dot dot-wait"></span>
+        <span id="sessionState" class="session-state">در حال ورود…</span>
+      </div>
+      <button id="menuBtn" class="kebab" aria-label="منو" title="منو">⋮</button>
+    </header>
+
+    <!-- چیدمان اصلی: ویدیو چپ — چت راست -->
+    <div class="main">
+
+      <!-- ── پنل ویدیو (سمت چپ) ── -->
+      <section class="pane video-pane">
+        <div id="videoBox" class="video-box">
+          <video id="video" playsinline></video>
+
+          <div id="videoEmpty" class="video-empty">
+            <span class="ve-icon">▶</span>
+            <b>هنوز ویدیویی انتخاب نشده</b>
+            <small>فایل ویدیو فقط روی همین گوشی پخش می‌شود و هرگز آپلود نمی‌شود.</small>
+            <label class="btn primary file-btn" for="fileInput">انتخاب ویدیو از گوشی</label>
+          </div>
+
+          <div id="videoBuffer" class="video-buffer hidden"><span class="spinner"></span></div>
+
+          <div id="restoreHint" class="restore-hint hidden">
+            <b>پخش در جریان است</b>
+            <small>ویدیوی خودت را دوباره انتخاب کن تا به موقعیت فعلی برسی و ادامه بدهیم.</small>
+            <label class="btn primary file-btn" for="fileInput">انتخاب ویدیو</label>
+          </div>
+
+          <div class="controls">
+            <button id="playBtn" class="ctl" disabled title="پخش / توقف">▶</button>
+            <button id="backBtn" class="ctl" disabled title="۱۰ ثانیه عقب">−۱۰</button>
+            <button id="fwdBtn" class="ctl" disabled title="۱۰ ثانیه جلو">+۱۰</button>
+            <input id="seekBar" class="seek" type="range" min="0" max="1000" value="0" step="1" disabled>
+            <span id="timeLabel" class="time">۰:۰۰ / ۰:۰۰</span>
+            <button id="fsBtn" class="ctl" disabled title="تمام‌صفحه">⛶</button>
+          </div>
         </div>
+
         <div class="file-row">
-          <label class="file-button">انتخاب ویدیو از گوشی<input id="fileInput" type="file" accept="video/*"></label>
-          <span id="fileName" class="muted">فایلی انتخاب نشده</span>
+          <label class="btn secondary file-btn" for="fileInput">انتخاب ویدیو</label>
+          <span id="fileName" class="file-name">فایلی انتخاب نشده</span>
         </div>
+
         <div class="ready-row">
-          <div><b>آمادگی برای شروع</b><small id="readyStatus">هر دو نفر باید ویدیوی یکسان را انتخاب و تأیید کنند.</small></div>
-          <button id="readyButton" class="primary" disabled>من آماده‌ام</button>
+          <div class="ready-info">
+            <b id="readyCount">۰ از ۱ نفر آماده</b>
+            <small id="readyHint">هر دو نفر باید ویدیوی خود را انتخاب و آمادگی را تأیید کنند تا پخش مشترک شروع شود.</small>
+          </div>
+          <button id="readyBtn" class="btn primary" disabled>من آماده‌ام</button>
         </div>
-        <p id="durationWarning" class="warning"></p>
       </section>
 
-      <nav class="tabs panel">
-        <button class="tab active" data-tab="chat">چت</button>
-        <button class="tab" data-tab="people">وضعیت دو نفر</button>
-      </nav>
-      <section id="chatTab" class="panel tab-content">
-        <div id="messages" class="messages"></div>
+      <!-- ── پنل چت (سمت راست — همیشه قابل مشاهده) ── -->
+      <section class="pane chat-pane">
+        <div id="messages" class="messages" aria-live="polite"></div>
+
+        <div class="emoji-row">
+          <button type="button" class="emoji" data-emoji="❤️">❤️</button>
+          <button type="button" class="emoji" data-emoji="😂">😂</button>
+          <button type="button" class="emoji" data-emoji="🥹">🥹</button>
+          <button type="button" class="emoji" data-emoji="👏">👏</button>
+          <button type="button" class="emoji" data-emoji="🍿">🍿</button>
+        </div>
+
         <form id="chatForm" class="composer">
           <input id="chatInput" maxlength="1000" autocomplete="off" placeholder="پیامت را بنویس…">
-          <button class="primary" type="submit">ارسال</button>
+          <button class="btn primary send" type="submit" title="ارسال">ارسال</button>
         </form>
-        <div class="emoji-row"><button type="button" data-emoji="❤️">❤️</button><button type="button" data-emoji="😂">😂</button><button type="button" data-emoji="🥹">🥹</button><button type="button" data-emoji="👏">👏</button><button type="button" data-emoji="🍿">🍿</button></div>
       </section>
-      <section id="peopleTab" class="panel tab-content hidden">
-        <div id="peopleList" class="people-list"></div>
-        <p class="muted">چت برای همه ویدیوها مشترک است و پیام‌ها در اتاق باقی می‌مانند.</p>
-      </section>
-    </section>
-    <footer>ویدیوها آپلود نمی‌شوند؛ فقط پیام‌ها و فرمان‌های پخش همگام می‌شوند.</footer>
+    </div>
+
+    <!-- ── منوی سه‌نقطه‌ای ── -->
+    <div id="menuBackdrop" class="menu-backdrop hidden"></div>
+    <aside id="menu" class="menu hidden" role="menu">
+      <div class="menu-head">
+        <b>منو</b>
+        <button id="menuClose" class="kebab">✕</button>
+      </div>
+
+      <div class="menu-section">
+        <span class="menu-title">اتاق خصوصی</span>
+        <div class="room-line">
+          <code id="menuRoomId">—</code>
+          <button id="menuCopyId" class="btn ghost small">کپی شناسه</button>
+        </div>
+        <button id="menuCopyInvite" class="btn secondary wide">کپی لینک دعوت</button>
+      </div>
+
+      <div class="menu-section">
+        <span class="menu-title">کاربران حاضر</span>
+        <div id="menuPeople" class="menu-people"></div>
+      </div>
+
+      <div class="menu-section">
+        <span class="menu-title">تنظیمات</span>
+        <label class="field field-s">نام نمایشی من
+          <input id="nameEdit" maxlength="24" autocomplete="off">
+        </label>
+        <button id="menuSaveName" class="btn secondary wide">ذخیره نام</button>
+        <button id="menuLandscape" class="btn secondary wide">تلاش برای قفل حالت افقی</button>
+        <button id="menuResync" class="btn secondary wide">همگام‌سازی مجدد با دوستت</button>
+        <button id="menuLeave" class="btn danger wide">خروج از اتاق</button>
+      </div>
+
+      <p class="tiny menu-foot">اتاق و پیام‌های آن در سراسر برنامه مشترک است و با خروج پاک نمی‌شود.</p>
+    </aside>
+
+    <!-- بنر چرخاندن گوشی در حالت عمودی -->
+    <div id="rotateHint" class="rotate-hint hidden">
+      <span>برای تجربهٔ کامل، گوشی را افقی بگیر</span>
+      <button id="rotateDismiss" class="btn ghost small">باشه</button>
+    </div>
   </main>
+
+  <div id="toasts" class="toasts"></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="./firebase-config.js"></script>
-  <script src="./app.js"></script>
+  <script src="./firebase-config.js?v=2"></script>
+  <script src="./app.js?v=2"></script>
 </body>
 </html>
